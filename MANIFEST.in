@@ -1,4 +1,4 @@
 include README.md
 include LICENSE
 include agent/prompts/*.md
-recursive-include core *.json *.md
+include agent/governance/guards.json

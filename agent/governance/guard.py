@@ -3,9 +3,9 @@ agent/governance/guard.py — Governed Autonomy, Trust Tiers & Safety Guardrails
 Enforces non-negotiables, sensitive path protection, and dangerous action confirmations.
 Supports session-level trust tiers (/trust, /untrust) to streamline developer flow.
 
-All policy is loaded from core/safety/guards.json (single source of truth), or from
-AGNOSTIC_GUARDS_JSON when that env var points at another policy file.
-If that file is missing or malformed the guard FAILS CLOSED.
+All policy is loaded from agent/governance/guards.json (single source of truth), which
+ships inside the package, or from AGNOSTIC_GUARDS_JSON when that env var points at
+another policy file. If that file is missing or malformed the guard FAILS CLOSED.
 """
 
 import json
@@ -26,18 +26,36 @@ FALLBACK_SECRET_REGEXES = [
 ]
 
 
+# Shipped inside the package, so a wheel install still has a real policy.
+PACKAGED_GUARDS_JSON = Path(__file__).resolve().parent / "guards.json"
+
+
 def _find_guards_json() -> Optional[Path]:
-    """AGNOSTIC_GUARDS_JSON, else walk up from this file for core/safety/guards.json."""
+    """Where the safety policy comes from, first hit wins:
+
+    1. ``$AGNOSTIC_GUARDS_JSON`` — an explicit policy file.
+    2. ``$AGNOSTIC_HARNESS_ROOT/core/safety/guards.json`` — an Agnostic-AI checkout's.
+    3. a ``core/safety/guards.json`` above this file — an editable install inside one.
+    4. ``agent/governance/guards.json`` — the copy packaged with the agent.
+    """
     override = os.getenv("AGNOSTIC_GUARDS_JSON", "").strip()
     if override:
         # An override that does not exist is NOT ignored: _load_policy fails closed on it,
-        # rather than silently running the bundled policy the operator meant to replace.
+        # rather than silently running the packaged policy the operator meant to replace.
         return Path(override)
+
+    harness_root = os.getenv("AGNOSTIC_HARNESS_ROOT", "").strip()
+    if harness_root:
+        candidate = Path(harness_root) / "core" / "safety" / "guards.json"
+        if candidate.is_file():
+            return candidate
+
     for parent in Path(__file__).resolve().parents:
         candidate = parent / "core" / "safety" / "guards.json"
         if candidate.is_file():
             return candidate
-    return None
+
+    return PACKAGED_GUARDS_JSON if PACKAGED_GUARDS_JSON.is_file() else None
 
 
 def _glob_to_regex(glob: str) -> "re.Pattern":
@@ -64,7 +82,7 @@ class SafetyGuard:
     def _load_policy(self) -> None:
         try:
             if not self.policy_path or not self.policy_path.is_file():
-                raise FileNotFoundError("core/safety/guards.json not found")
+                raise FileNotFoundError("guards.json not found: {}".format(self.policy_path))
             guards = json.loads(self.policy_path.read_text(encoding="utf-8"))["guards"]
             secret_scan = guards["secretScan"]
             self.secret_regexes = [re.compile(p) for p in secret_scan["secretPathRegexes"]]

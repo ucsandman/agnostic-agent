@@ -156,6 +156,15 @@ no_user_pricing  # noqa: F821
 # Used by loop.py / tui phase — dead only when those callers are not staged.
 ToolRegistry.unregister  # noqa: F821  — loop.py:178-180
 ToolRegistry.mcp_status  # noqa: F821  — cli.py, tui.py, tui_commands.py, ui_common.py
+# The interceptor's callers all live in agent/tools/registry.py (lines 19, 188, 205, 750).
+CodeInterceptor.validate_syntax  # noqa: F821
+CodeInterceptor.execute_lifecycle_hook  # noqa: F821
+interceptor  # noqa: F821
+# test doubles in tests/test_ui_common.py: the TUI code under test calls these.
+_set_confirm_mode  # noqa: F821
+_post  # noqa: F821
+_update_queue_indicator  # noqa: F821
+_git_status  # noqa: F821
 
 MemoryStore
 MemoryStore.save

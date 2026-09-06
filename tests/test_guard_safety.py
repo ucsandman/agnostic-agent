@@ -2,14 +2,15 @@
 tests/test_guard_safety.py — Regression tests for agent/governance/guard.py
 
 Covers the two hard bypasses (no workspace containment, reader-verb-only secret
-matching) and the fail-closed behaviour when core/safety/guards.json is unusable.
+matching), the policy lookup order, and the fail-closed behaviour when the policy
+file is unusable.
 """
 
 import json
 
 import pytest
 
-from agent.governance.guard import SafetyGuard
+from agent.governance.guard import PACKAGED_GUARDS_JSON, SafetyGuard
 
 
 @pytest.fixture
@@ -88,6 +89,49 @@ def test_hard_stops_loaded_from_policy(workspace):
     guard.set_trust_tier("all")
     _, requires_approval_all, _ = guard.check_command_safety("git push origin main --force")
     assert requires_approval_all is False
+
+
+def test_packaged_policy_is_the_last_resort(workspace, tmp_path, monkeypatch):
+    """A wheel install has no core/ tree, so the copy inside the package must be found
+    and must be a real policy — not the fail-closed fallback with no hard stops."""
+    monkeypatch.chdir(tmp_path)  # nothing named core/safety/guards.json near the cwd
+
+    guard = SafetyGuard(workspace_root=str(workspace))
+
+    assert guard.policy_path == PACKAGED_GUARDS_JSON, (
+        "the lookup did not land on the packaged policy: {}".format(guard.policy_path)
+    )
+    assert PACKAGED_GUARDS_JSON.is_file(), "agent/governance/guards.json is not packaged"
+    assert guard.policy_error is None
+    assert guard.hard_stops, "the packaged policy carried no hard stops"
+
+    _, requires_approval, _ = guard.check_command_safety("git push origin main --force")
+    assert requires_approval is True
+    blocked, _, _ = guard.check_command_safety("cat .env")
+    assert blocked is True
+
+
+def test_harness_root_policy_beats_the_packaged_one(workspace, tmp_path, monkeypatch):
+    """An Agnostic-AI checkout keeps the shared policy; pointing at it must win."""
+    harness_policy = tmp_path / "harness" / "core" / "safety" / "guards.json"
+    harness_policy.parent.mkdir(parents=True)
+    harness_policy.write_text(
+        json.dumps(
+            {
+                "guards": {
+                    "secretScan": {"secretPathRegexes": [r"(?i)\.env\b"], "blockedFiles": []},
+                    "hardStops": {"requireApprovalPatterns": [r"^terraform\s+apply"]},
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("AGNOSTIC_HARNESS_ROOT", str(tmp_path / "harness"))
+
+    guard = SafetyGuard(workspace_root=str(workspace))
+    assert guard.policy_path == harness_policy
+    _, requires_approval, _ = guard.check_command_safety("terraform apply")
+    assert requires_approval is True
 
 
 def test_guards_json_env_override_is_used(workspace, tmp_path, monkeypatch):

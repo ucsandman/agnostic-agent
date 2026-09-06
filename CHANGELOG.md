@@ -33,7 +33,11 @@ All notable changes to this project are documented here. The format follows
   `~/.agnostic/system_prompt.md`, then the packaged `agent/prompts/system.md`; the
   hooks come from `$AGNOSTIC_HARNESS_ROOT/engine/hooks`, else a relative
   `engine/hooks`, else nowhere, leaving the in-process guard as the only policy.
-  `AGNOSTIC_GUARDS_JSON` overrides the bundled `core/safety/guards.json`.
+- The safety policy moved from `core/safety/guards.json` to
+  `agent/governance/guards.json` and now ships inside the wheel, so an installed
+  package has a real policy instead of failing closed on every command. Lookup is
+  `AGNOSTIC_GUARDS_JSON`, then `$AGNOSTIC_HARNESS_ROOT/core/safety/guards.json`,
+  then a `core/safety/guards.json` above the module, then the packaged file.
   Pointing `AGNOSTIC_HARNESS_ROOT` at an [Agnostic-AI](https://github.com/ucsandman/Agnostic-AI)
   checkout restores the shared rules and Node guards; it is optional everywhere.
 

@@ -16,7 +16,7 @@ written plan within 30 days for confirmed reports.
 
 ## What is in scope
 
-- The safety guard: `core/safety/guards.json`, `agent/governance/guard.py`,
+- The safety guard: `agent/governance/guards.json`, `agent/governance/guard.py`,
   `agent/governance/interceptor.py`. A way to read a secret path, run a hard-stop
   command without approval, or turn a fail-closed path into an allow is a
   vulnerability.

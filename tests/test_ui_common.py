@@ -1061,7 +1061,7 @@ def test_compact_undo_restores_the_pre_compaction_history():
             self._ctx_warned = True
             self._pre_compact_history = None
 
-        def _write_output(self, *args, **kwargs):
+        def _write_output(self, *args, **_kwargs):
             self.written.append(args[0])
 
     def plain(written):
@@ -1165,8 +1165,8 @@ def test_bare_bang_is_not_a_shell_escape():
 
 
 def test_bang_runs_through_the_tool_registry_not_a_raw_subprocess():
-    """core/safety/guards.json stays the single policy source: the UI layer must not
-    grow its own Popen path around it."""
+    """agent/governance/guards.json stays the single policy source: the UI layer must
+    not grow its own Popen path around it."""
     src = inspect.getsource(tui.AgnosticTUI._run_bang)
     assert 'execute(\n            "run_command"' in src or 'execute("run_command"' in src
     assert "confirm_callback" in src

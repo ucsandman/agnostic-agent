@@ -51,7 +51,7 @@ class CodeInterceptor:
     def _local_guard_fallback(tool_name: str, args: dict) -> Tuple[bool, Optional[str]]:
         """Fail-closed fallback when the Node security hooks cannot run.
 
-        Uses the in-process SafetyGuard (which loads core/safety/guards.json) to
+        Uses the in-process SafetyGuard (which loads agent/governance/guards.json) to
         block secret access and hard-stop commands. A missing node binary or a
         hook timeout must never silently allow a governed tool call.
         """

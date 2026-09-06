@@ -51,8 +51,9 @@ agnostic-legacy = "agent.cli:main"
 include = ["agent*"]
 
 [tool.setuptools.package-data]
-# The default system prompt must ship in the wheel: it is the last lookup candidate.
-agent = ["prompts/*.md"]
+# Both must ship in the wheel: they are the last lookup candidate for the system
+# prompt and for the safety policy, and a guard with no policy fails closed.
+agent = ["prompts/*.md", "governance/guards.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -20,7 +20,8 @@ of them under the same safety policy.
 - **Orchestration.** Adaptive orchestration adds bounded recursive delegation,
   direct cross-level delegation, parallel specialists, and focused
   stronger-model advisors through the same provider abstraction.
-- **Policy.** `core/safety/guards.json` is read by the Python guard. Secret
+- **Policy.** `agent/governance/guards.json` is read by the Python guard and
+  ships inside the package, so an installed wheel has the same policy. Secret
   paths are always blocked; hard-stop commands need a human unless you opt in; a
   missing or unreachable policy fails closed.
 
@@ -115,8 +116,8 @@ agent/          tui.py (default entry point), cli.py (legacy shell), loop.py,
                 llm/ (client, presets, endpoint detector), tools/ (registry, indexer,
                 subagents, MCP), orchestration/ (roles, routing, graph, execution,
                 workspaces), governance/ (guard, audit, undo, context, sessions,
-                memory), workflows/ (swarm, tester, pr_pilot, diagram, scheduler), web/
-core/safety/    guards.json — the safety policy, read by agent/governance/guard.py
+                memory, guards.json — the safety policy, packaged with the agent),
+                workflows/ (swarm, tester, pr_pilot, diagram, scheduler), web/
 docs/           Configuration, slash commands, orchestration, MCP, memory, usage
 tests/          pytest suite
 ```

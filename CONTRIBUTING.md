@@ -28,7 +28,7 @@ All three must pass on every leg.
 
 | Area | Path | Notes |
 |---|---|---|
-| Safety policy | `core/safety/guards.json` | The only place patterns live. Never hardcode a pattern in a guard or a UI. `AGNOSTIC_GUARDS_JSON` points at a different file. |
+| Safety policy | `agent/governance/guards.json` | The only place patterns live. Never hardcode a pattern in a guard or a UI. Shipped in the wheel via `[tool.setuptools.package-data]`; `AGNOSTIC_GUARDS_JSON` points at a different file. |
 | Default system prompt | `agent/prompts/system.md` | Shipped in the wheel; the last lookup candidate. Packaged via `[tool.setuptools.package-data]`. |
 | Coding agent | `agent/` | `agent/tui.py` is the default entry point, `agent/cli.py` the legacy shell. |
 | Web companion | `agent/web/` | Local UI, `127.0.0.1` only. |

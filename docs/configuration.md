@@ -4,7 +4,7 @@
 
 | File | Purpose |
 |---|---|
-| `core/safety/guards.json` | Secret paths, blocked commands, hard-stop patterns, DashClaw thresholds (the DashClaw section only matters to an external harness's Node hooks; this repo's own guard never reads it). Read by `agent/governance/guard.py`; override the path with `AGNOSTIC_GUARDS_JSON`. |
+| `agent/governance/guards.json` | Secret paths, blocked commands, hard-stop patterns, DashClaw thresholds (the DashClaw section only matters to an external harness's Node hooks; this repo's own guard never reads it). Read by `agent/governance/guard.py` and shipped inside the package; override the path with `AGNOSTIC_GUARDS_JSON`. |
 | `.agnostic/orchestration.json` | Optional project role graph, models, permissions, workspaces, limits, and routing preferences. |
 
 ## Environment variables
@@ -17,7 +17,7 @@ Nothing loads `.env` for you; export variables in your shell or CI.
 | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` (or `GOOGLE_API_KEY`), `DEEPSEEK_API_KEY` | hosted presets in `/model` (`agent/llm/client.py`) | unset (preset refuses to start) |
 | `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` | generic OpenAI-compatible preset | `http://localhost:1234/v1`, `local-model`, `lm-studio` |
 | `AGNOSTIC_SPINNER_VERBS` | TUI busy-spinner verb pool override, comma separated (`agent/ui_common.py`) | unset; falls back to the built-in verb pool |
-| `AGNOSTIC_GUARDS_JSON` | `agent/governance/guard.py` | unset; the guard walks up from its own file for `core/safety/guards.json`, which ships in this repo |
+| `AGNOSTIC_GUARDS_JSON` | `agent/governance/guard.py` | unset; the guard then tries `$AGNOSTIC_HARNESS_ROOT/core/safety/guards.json`, then a `core/safety/guards.json` above its own file, then the packaged `agent/governance/guards.json` |
 | `AGNOSTIC_SYSTEM_PROMPT` | system prompt lookup (`agent/loop.py`) | unset; falls through to the next lookup step — see [System prompt](#system-prompt) |
 | `AGNOSTIC_HARNESS_ROOT` | system prompt lookup and lifecycle hooks (`agent/loop.py`, `agent/governance/interceptor.py`) | unset; standalone — bundled prompt only, no Node guard hooks |
 

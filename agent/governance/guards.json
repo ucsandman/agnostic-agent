@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "2.0.0",
-  "_note": "SINGLE SOURCE OF TRUTH for all safety policy. Consumed read-only by agent/governance/guard.py (Python); AGNOSTIC_GUARDS_JSON points at a different file. The Agnostic-AI harness keeps a matching copy for its Node hooks. Do not hardcode policy anywhere else.",
+  "_note": "SINGLE SOURCE OF TRUTH for all safety policy. Ships inside the package at agent/governance/guards.json and is consumed read-only by agent/governance/guard.py. AGNOSTIC_GUARDS_JSON overrides the path, and AGNOSTIC_HARNESS_ROOT/core/safety/guards.json wins when an Agnostic-AI checkout is configured; that harness keeps a matching copy for its Node hooks. Do not hardcode policy anywhere else.",
   "guards": {
     "secretScan": {
       "enabled": true,

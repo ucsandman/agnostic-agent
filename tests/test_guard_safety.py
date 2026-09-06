@@ -5,6 +5,8 @@ Covers the two hard bypasses (no workspace containment, reader-verb-only secret
 matching) and the fail-closed behaviour when core/safety/guards.json is unusable.
 """
 
+import json
+
 import pytest
 
 from agent.governance.guard import SafetyGuard
@@ -86,6 +88,39 @@ def test_hard_stops_loaded_from_policy(workspace):
     guard.set_trust_tier("all")
     _, requires_approval_all, _ = guard.check_command_safety("git push origin main --force")
     assert requires_approval_all is False
+
+
+def test_guards_json_env_override_is_used(workspace, tmp_path, monkeypatch):
+    """AGNOSTIC_GUARDS_JSON replaces the bundled policy, and a bad path fails closed
+    instead of silently falling back to it."""
+    policy = tmp_path / "my-guards.json"
+    policy.write_text(
+        json.dumps(
+            {
+                "guards": {
+                    "secretScan": {"secretPathRegexes": [r"(?i)\.env\b"], "blockedFiles": []},
+                    "hardStops": {"requireApprovalPatterns": [r"^kubectl\s+delete"]},
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("AGNOSTIC_GUARDS_JSON", str(policy))
+
+    guard = SafetyGuard(workspace_root=str(workspace))
+    assert guard.policy_error is None
+    assert guard.policy_path == policy
+    _, requires_approval, _ = guard.check_command_safety("kubectl delete pod x")
+    assert requires_approval is True
+    # The bundled policy's hard stops are gone: this really is the override, not a merge.
+    _, force_push, _ = guard.check_command_safety("git push origin main --force")
+    assert force_push is False
+
+    monkeypatch.setenv("AGNOSTIC_GUARDS_JSON", str(tmp_path / "nope.json"))
+    missing = SafetyGuard(workspace_root=str(workspace))
+    assert missing.policy_error is not None
+    safe, _ = missing.check_path_access(".env")
+    assert safe is False
 
 
 def test_malformed_policy_fails_closed(workspace, tmp_path):

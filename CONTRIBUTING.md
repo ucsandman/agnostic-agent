@@ -6,37 +6,33 @@ laid out and what a change needs before it merges.
 ## Setup
 
 ```bash
-git clone https://github.com/ucsandman/agnostic-harness.git
-cd agnostic-harness
-pip install -e ".[dev]"     # agent + pytest + ruff (Node 18+ is also required; no npm install step)
+git clone https://github.com/ucsandman/agnostic-agent.git
+cd agnostic-agent
+pip install -e ".[dev]"     # agent + pytest + ruff
 ```
 
-There are no npm dependencies. Every `.cjs` engine runs on Node's standard
-library.
+Python 3.9+ is the only requirement. There is no Node, npm or build step.
 
 ## Run everything
 
 ```bash
-ruff check .                       # lint
-python -m pytest tests/ -q         # agent tests
-npm test                           # engine suite + sync + hook regression suites
-npm run docs:check                 # generated docs are current
+ruff check .                            # lint
+python -m pytest tests/ -q              # test suite
+python -m agent.orchestration.docs --check   # generated orchestration docs are current
 ```
 
 CI runs exactly these on Ubuntu (Python 3.9 and 3.12) and on Windows (3.12).
-All four must pass on every leg.
+All three must pass on every leg.
 
 ## Where things live
 
 | Area | Path | Notes |
 |---|---|---|
-| Rules (single source of truth) | `core/rules/global-rules.md` | Everything else is compiled from here. |
-| Safety policy | `core/safety/guards.json` | The only place patterns live. Never hardcode a pattern in a guard, hook, or UI. |
-| Client targets | `core/templates/targets.json` | Add a client here; never hardcode a client path elsewhere. Then `npm run docs:targets`. |
-| Sync / hooks / distill engines | `engine/` | Zero-dependency Node. |
-| Coding agent | `agent/` | Python. `agent/tui.py` is the default entry point, `agent/cli.py` the legacy shell. |
-| Human surfaces | `tools/` | Local web UIs, `127.0.0.1` only. |
-| Tests | `tests/` (pytest), `engine/tests/` (Node) | |
+| Safety policy | `core/safety/guards.json` | The only place patterns live. Never hardcode a pattern in a guard or a UI. `AGNOSTIC_GUARDS_JSON` points at a different file. |
+| Default system prompt | `agent/prompts/system.md` | Shipped in the wheel; the last lookup candidate. Packaged via `[tool.setuptools.package-data]`. |
+| Coding agent | `agent/` | `agent/tui.py` is the default entry point, `agent/cli.py` the legacy shell. |
+| Web companion | `agent/web/` | Local UI, `127.0.0.1` only. |
+| Tests | `tests/` | pytest. |
 
 ## Rules for a change
 
@@ -49,7 +45,7 @@ All four must pass on every leg.
 - A new mutating HTTP route must be `POST` and go through the server's
   `authorized()` check.
 - Anything that changes what the guard allows needs a test in
-  `engine/tests/reg-hooks.cjs` or `tests/test_guard_safety.py`.
+  `tests/test_guard_safety.py`.
 - Update `CHANGELOG.md` under "Unreleased".
 
 ## Commit messages

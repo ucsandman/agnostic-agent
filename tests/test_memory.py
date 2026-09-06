@@ -27,10 +27,11 @@ def _loop(tmp_path):
     return loop
 
 
-def _write_compiled_prompt(tmp_path, text):
-    compiled = tmp_path / "storage" / "compiled"
-    compiled.mkdir(parents=True, exist_ok=True)
-    (compiled / "system_prompt.md").write_text(text, encoding="utf-8")
+def _write_compiled_prompt(monkeypatch, tmp_path, text):
+    """Point the loader at an explicit prompt file, the way $AGNOSTIC_SYSTEM_PROMPT does."""
+    path = tmp_path / "system_prompt.md"
+    path.write_text(text, encoding="utf-8")
+    monkeypatch.setenv("AGNOSTIC_SYSTEM_PROMPT", str(path))
 
 
 # --- CRUD round trip ------------------------------------------------------
@@ -217,8 +218,8 @@ def test_loop_source_registers_both_memory_tools():
 # --- System prompt injection ---------------------------------------------
 
 
-def test_memory_index_is_injected_into_the_system_prompt(tmp_path):
-    _write_compiled_prompt(tmp_path, "# Global Rules\nbe surgical\n")
+def test_memory_index_is_injected_into_the_system_prompt(monkeypatch, tmp_path):
+    _write_compiled_prompt(monkeypatch, tmp_path, "# Global Rules\nbe surgical\n")
     loop = _loop(tmp_path)
 
     loop._load_harness_system_prompt(compact=False)
@@ -234,8 +235,8 @@ def test_memory_index_is_injected_into_the_system_prompt(tmp_path):
     assert "be surgical" in system
 
 
-def test_memory_index_is_skipped_when_compact_has_no_room(tmp_path):
-    _write_compiled_prompt(tmp_path, "# Global Rules\n" + "x" * 9000)
+def test_memory_index_is_skipped_when_compact_has_no_room(monkeypatch, tmp_path):
+    _write_compiled_prompt(monkeypatch, tmp_path, "# Global Rules\n" + "x" * 9000)
     (tmp_path / "AGENTS.md").write_text("y" * 3500, encoding="utf-8")
     store = _store(tmp_path)
     for i in range(40):
@@ -251,8 +252,8 @@ def test_memory_index_is_skipped_when_compact_has_no_room(tmp_path):
     assert "## Memory (auto-recalled)" in loop.history[0]["content"]
 
 
-def test_project_agreement_still_lands_alongside_memory(tmp_path):
-    _write_compiled_prompt(tmp_path, "# Global Rules\nbe surgical\n")
+def test_project_agreement_still_lands_alongside_memory(monkeypatch, tmp_path):
+    _write_compiled_prompt(monkeypatch, tmp_path, "# Global Rules\nbe surgical\n")
     (tmp_path / "AGENTS.md").write_text("Run pytest before claiming done.", encoding="utf-8")
     _store(tmp_path).save("Dashboard port", "binds 7843+", "7842 is taken")
 

@@ -1,5 +1,4 @@
 # Dependencies
-node_modules/
 __pycache__/
 *.pyc
 
@@ -11,16 +10,10 @@ __pycache__/
 *.key
 *.pfx
 
-# Storage & Runtime logs
+# Runtime logs written by /learn into the workspace
 storage/*.log
 storage/corrections.jsonl
 storage/candidates.jsonl
-storage/distill-PROPOSAL.md
-storage/distill-digest.json
-storage/compiled/
-storage/dashclaw*.json
-storage/skills-config.json
-storage/harness-installed.json
 
 # OS & Editor
 .DS_Store
@@ -28,30 +21,15 @@ Thumbs.db
 .vscode/
 .idea/
 .dashclaw-local/
-.offlocal/
 .agnostic/
 # A project may intentionally version its orchestration policy; all runtime state stays ignored.
 !.agnostic/
 .agnostic/*
 !.agnostic/orchestration.json
-.frontend-verify/
-.playwright-cli/
 
-# vendored skill cache (rebuilt locally by consolidate.cjs)
-skills/definitions/
 # build/test caches
 build/
+dist/
 agnostic_agent.egg-info/
 .pytest_cache/
 .ruff_cache/
-__pycache__/
-storage/backups/
-storage/sync-state.json
-
-# Generated runtime state (rebuilt by consolidate/harvest/prune on this machine)
-storage/skills-manifest.json
-storage/prune-report.json
-storage/deleted-candidates.json
-
-# codex rescue plugin resume notes
-.agent-rescue/

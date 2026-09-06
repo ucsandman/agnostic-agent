@@ -4,6 +4,7 @@ Runs after every code change to intercept broken syntax, syntax errors, or unclo
 """
 
 import ast
+import os
 import subprocess
 from pathlib import Path
 from typing import Tuple, Optional
@@ -80,11 +81,15 @@ class CodeInterceptor:
     def execute_lifecycle_hook(
         event: str, tool_name: str, args: dict, result: Optional[str] = None
     ) -> Tuple[bool, Optional[str]]:
-        """Executes unified Agnostic and DashClaw lifecycle hooks."""
-        hooks_candidates = [
-            Path("engine/hooks"),
-            Path(__file__).resolve().parent.parent.parent / "engine" / "hooks",
-        ]
+        """Executes unified Agnostic and DashClaw lifecycle hooks.
+
+        The Node hooks are an optional integration with an Agnostic-AI harness checkout:
+        AGNOSTIC_HARNESS_ROOT points at one, or the workspace itself is one. With neither,
+        the in-process SafetyGuard is the only policy, which is the standalone default.
+        """
+        harness_root = os.getenv("AGNOSTIC_HARNESS_ROOT", "").strip()
+        hooks_candidates = [Path(harness_root) / "engine" / "hooks"] if harness_root else []
+        hooks_candidates.append(Path("engine/hooks"))
         hooks_dir = next((d for d in hooks_candidates if d.exists()), None)
         if not hooks_dir:
             return True, None

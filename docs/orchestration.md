@@ -82,8 +82,12 @@ flowchart TD
 
 ## The same graph in Claude Code
 
-The roles above have a direct counterpart in the Claude Code harness, so a session run
-there obeys the same shape without the Python runtime. The executive is the Fable main
+The roles above have a direct counterpart in
+[Agnostic-AI](https://github.com/ucsandman/Agnostic-AI), the separate harness product
+that ports one working agreement to every AI coding client. Nothing in this section
+ships in this repository; the hooks and agent definitions named below live in that
+checkout. A Claude Code session run under it obeys the same shape without the Python
+runtime. The executive is the Fable main
 loop under `fable-delegate-guard`, which keeps it on decisions, review and synthesis.
 Managers are Opus subagents. Engineers are Sonnet subagents. Specialists, researchers,
 reviewers and testers are Haiku subagents. Advisor edges are one shared agent

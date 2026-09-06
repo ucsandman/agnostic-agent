@@ -3,7 +3,8 @@ agent/governance/guard.py — Governed Autonomy, Trust Tiers & Safety Guardrails
 Enforces non-negotiables, sensitive path protection, and dangerous action confirmations.
 Supports session-level trust tiers (/trust, /untrust) to streamline developer flow.
 
-All policy is loaded from core/safety/guards.json (single source of truth).
+All policy is loaded from core/safety/guards.json (single source of truth), or from
+AGNOSTIC_GUARDS_JSON when that env var points at another policy file.
 If that file is missing or malformed the guard FAILS CLOSED.
 """
 
@@ -26,7 +27,12 @@ FALLBACK_SECRET_REGEXES = [
 
 
 def _find_guards_json() -> Optional[Path]:
-    """Walk up from this file looking for core/safety/guards.json."""
+    """AGNOSTIC_GUARDS_JSON, else walk up from this file for core/safety/guards.json."""
+    override = os.getenv("AGNOSTIC_GUARDS_JSON", "").strip()
+    if override:
+        # An override that does not exist is NOT ignored: _load_policy fails closed on it,
+        # rather than silently running the bundled policy the operator meant to replace.
+        return Path(override)
     for parent in Path(__file__).resolve().parents:
         candidate = parent / "core" / "safety" / "guards.json"
         if candidate.is_file():

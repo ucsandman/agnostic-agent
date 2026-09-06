@@ -32,7 +32,7 @@ class ToolResult:
 READ_ONLY_TOOLS = ("read_file", "grep_search", "find_files", "get_outline", "find_symbol")
 
 # Honest identification — this is a coding agent, not a browser.
-USER_AGENT = f"AgnosticAI/{__version__} (+https://github.com/ucsandman/agnostic-harness)"
+USER_AGENT = f"AgnosticAgent/{__version__} (+https://github.com/ucsandman/agnostic-agent)"
 
 log = logging.getLogger(__name__)
 

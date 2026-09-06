@@ -1,8 +1,8 @@
 """
 tests/test_loop_client.py — Regression Tests for Agent Loop, LLM Client & Compaction
 Covers malformed tool arguments, orphaned tool-result compaction, truncated tool calls,
-client retry/timeout, reasoning-effort passthrough, the tool-step cap, the harness system
-prompt, aborted tool calls, and subagent workspace isolation.
+client retry/timeout, reasoning-effort passthrough, the tool-step cap, the system prompt
+lookup, aborted tool calls, and subagent workspace isolation.
 """
 
 import threading
@@ -10,6 +10,7 @@ from types import SimpleNamespace
 
 import pytest
 
+import agent.loop as agent_loop
 from agent.loop import AgentLoop
 from agent.governance.context import ContextManager
 from agent.llm.client import LLMClient, LLMConfig
@@ -650,7 +651,7 @@ def test_streaming_aggregates_content_tool_calls_and_finish_reason():
     assert res.choices[0].finish_reason == "tool_calls"
 
 
-# --- Harness system prompt -----------------------------------------------
+# --- System prompt --------------------------------------------------------
 
 
 def _prompt_loop(tmp_path):
@@ -661,41 +662,80 @@ def _prompt_loop(tmp_path):
     return loop
 
 
-def _write_compiled_prompt(tmp_path, text):
-    compiled = tmp_path / "storage" / "compiled"
-    compiled.mkdir(parents=True, exist_ok=True)
-    (compiled / "system_prompt.md").write_text(text, encoding="utf-8")
+def _write_compiled_prompt(monkeypatch, tmp_path, text):
+    """Point the loader at an explicit prompt file, the way $AGNOSTIC_SYSTEM_PROMPT does."""
+    path = tmp_path / "system_prompt.md"
+    path.write_text(text, encoding="utf-8")
+    monkeypatch.setenv("AGNOSTIC_SYSTEM_PROMPT", str(path))
 
 
-def test_compact_prompt_still_carries_the_compiled_rules(tmp_path):
+def test_compact_prompt_still_carries_the_rules(monkeypatch, tmp_path):
     rules = "# Global Rules\n" + "\n".join(
         f"- rule {i}: verify before claiming done" for i in range(200)
     )
-    _write_compiled_prompt(tmp_path, rules)
+    _write_compiled_prompt(monkeypatch, tmp_path, rules)
 
     loop = _prompt_loop(tmp_path)
     loop._load_harness_system_prompt(compact=True)
     system = loop.history[0]["content"]
 
-    assert "Agnostic Harness" in system, "the compact badge must survive"
+    assert system.startswith("# Global Rules"), "compact mode must not prepend a banner"
     assert "rule 0: verify before claiming done" in system, (
-        "compact mode must clip the compiled rules, not replace them"
+        "compact mode must clip the rules, not replace them"
     )
     assert "clipped for small context" in system
     assert "rule 199" not in system, "a 6 KB rules file must actually be clipped"
 
 
-def test_full_prompt_is_sent_verbatim(tmp_path):
+def test_full_prompt_is_sent_verbatim(monkeypatch, tmp_path):
     rules = "# Global Rules\nnever read .env\n"
-    _write_compiled_prompt(tmp_path, rules)
+    _write_compiled_prompt(monkeypatch, tmp_path, rules)
 
     loop = _prompt_loop(tmp_path)
     loop._load_harness_system_prompt(compact=False)
     assert loop.history[0]["content"] == rules
 
 
-def test_project_agreement_is_appended_once(tmp_path):
-    _write_compiled_prompt(tmp_path, "# Global Rules\nbe surgical\n")
+def test_bundled_default_prompt_is_used_when_nothing_is_configured(tmp_path):
+    """A clean clone needs no configuration: the packaged prompt is the last candidate."""
+    loop = _prompt_loop(tmp_path)
+    loop._load_harness_system_prompt(compact=False)
+    system = loop.history[0]["content"]
+
+    assert "running on a stub" not in system
+    assert "Verify before claiming done" in system, (
+        "the bundled agent/prompts/system.md was not packaged with the agent"
+    )
+    assert "Agnostic Harness" not in system, "the standalone agent carries no harness badge"
+
+
+def test_prompt_lookup_prefers_env_over_harness_over_home(monkeypatch, tmp_path):
+    """First hit wins: explicit file, then harness checkout, then ~/.agnostic, then bundled."""
+    home_prompt = tmp_path / "home" / "system_prompt.md"
+    home_prompt.parent.mkdir()
+    home_prompt.write_text("HOME PROMPT\n", encoding="utf-8")
+    monkeypatch.setattr(agent_loop, "USER_PROMPT_FILE", home_prompt)
+
+    loop = _prompt_loop(tmp_path)
+    loop._load_harness_system_prompt(compact=False)
+    assert loop.history[0]["content"] == "HOME PROMPT\n"
+
+    harness = tmp_path / "harness" / "storage" / "compiled"
+    harness.mkdir(parents=True)
+    (harness / "system_prompt.md").write_text("HARNESS PROMPT\n", encoding="utf-8")
+    monkeypatch.setenv("AGNOSTIC_HARNESS_ROOT", str(tmp_path / "harness"))
+    loop._load_harness_system_prompt(compact=False)
+    assert loop.history[0]["content"] == "HARNESS PROMPT\n"
+
+    explicit = tmp_path / "explicit.md"
+    explicit.write_text("EXPLICIT PROMPT\n", encoding="utf-8")
+    monkeypatch.setenv("AGNOSTIC_SYSTEM_PROMPT", str(explicit))
+    loop._load_harness_system_prompt(compact=False)
+    assert loop.history[0]["content"] == "EXPLICIT PROMPT\n"
+
+
+def test_project_agreement_is_appended_once(monkeypatch, tmp_path):
+    _write_compiled_prompt(monkeypatch, tmp_path, "# Global Rules\nbe surgical\n")
     (tmp_path / "AGENTS.md").write_text("Run pytest before claiming done.", encoding="utf-8")
     (tmp_path / "CLAUDE.md").write_text("lower priority, must be skipped", encoding="utf-8")
     (tmp_path / ".agnostic").mkdir()
@@ -711,8 +751,8 @@ def test_project_agreement_is_appended_once(tmp_path):
     assert "lower priority" not in system, "only the first agreement file is used"
 
 
-def test_project_agreement_is_skipped_when_compact_has_no_room(tmp_path):
-    _write_compiled_prompt(tmp_path, "# Global Rules\n" + "x" * 8000)
+def test_project_agreement_is_skipped_when_compact_has_no_room(monkeypatch, tmp_path):
+    _write_compiled_prompt(monkeypatch, tmp_path, "# Global Rules\n" + "x" * 8000)
     (tmp_path / "AGENTS.md").write_text("y" * 5000, encoding="utf-8")
 
     loop = _prompt_loop(tmp_path)
@@ -772,7 +812,7 @@ def test_branch_workspace_falls_back_to_the_real_workspace(tmp_path, monkeypatch
     monkeypatch.setattr(
         subagent_mod.subprocess,
         "run",
-        lambda *a, **kw: SimpleNamespace(
+        lambda *_a, **_kw: SimpleNamespace(
             returncode=128, stdout="", stderr="fatal: not a git repository"
         ),
     )

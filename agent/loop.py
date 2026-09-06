@@ -1,6 +1,6 @@
 """
 agent/loop.py — Autonomous Coding Agent Loop & Orchestrator
-Connects Harness System Prompt, LLM Tool Calling, Subagents, and Dynamic Workflows.
+Connects the system prompt, LLM Tool Calling, Subagents, and Dynamic Workflows.
 """
 
 import os
@@ -8,7 +8,6 @@ import json
 import threading
 from pathlib import Path
 from typing import List, Dict, Any, Optional, Callable
-from agent import __version__
 from agent.governance.memory import MEMORY_TYPES, MemoryStore
 from agent.llm.client import LLMClient, LLMConfig
 from agent.tools.registry import (
@@ -19,7 +18,10 @@ from agent.tools.registry import (
 )
 from agent.tools.subagent import SubagentManager
 
-HARNESS_BADGE = f"🛡️ [Agnostic Harness v{__version__} | DashClaw Governed]"
+# Base system prompt lookup, after the two env vars: this machine's own working
+# agreement, then the default that ships inside the wheel.
+USER_PROMPT_FILE = Path("~/.agnostic/system_prompt.md")
+BUNDLED_PROMPT_FILE = Path(__file__).resolve().parent / "prompts" / "system.md"
 
 
 def _clip_at_line(text: str, limit: int, marker: str = "") -> str:
@@ -299,16 +301,28 @@ class AgentLoop:
     _parse_tool_args = staticmethod(parse_tool_args)
 
     def _load_harness_system_prompt(self, compact: bool = False):
-        """Loads compiled system prompt from agnostic-harness SSOT.
+        """Loads the base system prompt, first hit wins:
+
+        1. ``$AGNOSTIC_SYSTEM_PROMPT`` — an explicit markdown file.
+        2. ``$AGNOSTIC_HARNESS_ROOT/storage/compiled/system_prompt.md`` — the compiled
+           rules of an Agnostic-AI harness checkout.
+        3. ``~/.agnostic/system_prompt.md`` — this machine's own working agreement.
+        4. ``agent/prompts/system.md`` — the default bundled with the package.
 
         Compact mode *clips* the rules for small-context local models — it never replaces
-        them with a summary: running under the compiled rules file is the whole point.
+        them with a summary: running under the rules file is the whole point.
         """
-        # Check workspace storage first, then fall back to the agnostic-ai repository root
-        prompt_candidates = [
-            self.workspace_root / "storage" / "compiled" / "system_prompt.md",
-            Path(__file__).resolve().parent.parent / "storage" / "compiled" / "system_prompt.md",
-        ]
+        prompt_candidates = []
+        explicit = os.getenv("AGNOSTIC_SYSTEM_PROMPT", "").strip()
+        if explicit:
+            prompt_candidates.append(Path(explicit))
+        harness_root = os.getenv("AGNOSTIC_HARNESS_ROOT", "").strip()
+        if harness_root:
+            prompt_candidates.append(
+                Path(harness_root) / "storage" / "compiled" / "system_prompt.md"
+            )
+        prompt_candidates.append(USER_PROMPT_FILE.expanduser())
+        prompt_candidates.append(BUNDLED_PROMPT_FILE)
 
         full_prompt = None
         for candidate in prompt_candidates:
@@ -321,27 +335,25 @@ class AgentLoop:
 
         if full_prompt:
             if compact:
-                system_prompt = (
-                    HARNESS_BADGE
-                    + "\n\n"
-                    + _clip_at_line(
-                        full_prompt,
-                        4096,  # ~4 KB of rules still fits a small local context window
-                        "\n\n[...clipped for small context; run with --full-prompt for all rules]",
-                    )
+                system_prompt = _clip_at_line(
+                    full_prompt,
+                    4096,  # ~4 KB of rules still fits a small local context window
+                    "\n\n[...clipped for small context; run with --full-prompt for all rules]",
                 )
             else:
                 system_prompt = full_prompt
         else:
+            # Only reachable when the bundled default is gone too, i.e. a broken install.
             self.output_callback(
                 "system",
-                "[No compiled system prompt found: the agent is running on a stub, not on "
-                "core/rules/global-rules.md. Run 'npm run sync' in the agnostic-ai repo.]",
+                "[No system prompt found: the agent is running on a stub. Looked at "
+                "$AGNOSTIC_SYSTEM_PROMPT, $AGNOSTIC_HARNESS_ROOT/storage/compiled/"
+                "system_prompt.md, ~/.agnostic/system_prompt.md and the bundled "
+                "agent/prompts/system.md.]",
             )
             system_prompt = (
-                HARNESS_BADGE + "\n"
-                "You are an elite, autonomous software engineering agent bound to the Agnostic AI Harness. "
-                "Use tools to inspect the repository, write code, run tests, and verify results."
+                "You are an autonomous software engineering agent. Use tools to inspect the "
+                "repository, write code, run tests, and verify results."
             )
 
         agreement = self._load_project_agreement()

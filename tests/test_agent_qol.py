@@ -289,6 +289,43 @@ def test_syntax_interceptor_and_pre_save_validation(temp_workspace):
     assert "Validation Error (Intercepted before save)" in res.output
 
 
+def test_lifecycle_hooks_are_optional_and_come_from_the_harness_root(tmp_path, monkeypatch):
+    """Standalone: no Node hooks anywhere, so the in-process guard is the only policy.
+    With AGNOSTIC_HARNESS_ROOT set, the hooks are taken from that checkout."""
+    from agent.governance import interceptor as interceptor_mod
+    from agent.governance.interceptor import CodeInterceptor
+
+    monkeypatch.chdir(tmp_path)  # no engine/hooks relative to the cwd either
+    ok, err = CodeInterceptor.execute_lifecycle_hook("pre_tool", "read_file", {"file_path": "a.py"})
+    assert (ok, err) == (True, None), "a missing engine/hooks must not block a tool call"
+
+    hooks = tmp_path / "harness" / "engine" / "hooks"
+    hooks.mkdir(parents=True)
+    (hooks / "secret-guard.cjs").write_text("process.exit(0)\n", encoding="utf-8")
+    monkeypatch.setenv("AGNOSTIC_HARNESS_ROOT", str(tmp_path / "harness"))
+
+    spawned = []
+
+    class _FakeProc:
+        returncode = 0
+
+        def communicate(self, input=None, timeout=None):
+            return "", ""
+
+        def poll(self):
+            return 0
+
+    def _fake_popen(cmd, **kwargs):
+        spawned.append(cmd)
+        return _FakeProc()
+
+    monkeypatch.setattr(interceptor_mod.subprocess, "Popen", _fake_popen)
+    ok, err = CodeInterceptor.execute_lifecycle_hook("pre_tool", "read_file", {"file_path": "a.py"})
+    assert (ok, err) == (True, None)
+    assert len(spawned) == 1, f"expected the harness-root hook to be spawned once: {spawned}"
+    assert Path(spawned[0][1]) == hooks / "secret-guard.cjs"
+
+
 def test_subagent_workspace_modes(temp_workspace):
     from agent.tools.subagent import SubagentWorker
     from agent.llm.client import LLMClient
@@ -709,29 +746,6 @@ def test_setup_packaging_discovers_all_subpackages():
     ]
     missing = [p for p in expected if not (root / p / "__init__.py").is_file()]
     assert not missing, f"subpackages without __init__.py (dropped from the wheel): {missing}"
-
-
-def test_launch_dashboard_starts_despite_failed_selftest(monkeypatch):
-    """Regression: launch.py used to sys.exit(1) on any self-test failure
-    before starting the dashboard, so a single flaky test blocked the
-    Command Center from launching at all."""
-    import importlib
-    import subprocess
-    from unittest.mock import MagicMock
-
-    launch = importlib.import_module("launch")
-
-    failing_run = MagicMock(return_value=MagicMock(returncode=1))
-    dashboard_popen = MagicMock()
-    monkeypatch.setattr(subprocess, "run", failing_run)
-    monkeypatch.setattr(subprocess, "Popen", dashboard_popen)
-    monkeypatch.setattr(dashboard_popen.return_value, "wait", MagicMock())
-
-    launch.main()
-
-    assert dashboard_popen.called, (
-        "Dashboard Popen was never reached — a failing self-test still blocks the launcher."
-    )
 
 
 def test_indexer_only_purges_symbols_for_code_files(temp_workspace):

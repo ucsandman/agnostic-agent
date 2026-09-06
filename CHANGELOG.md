@@ -20,6 +20,23 @@ All notable changes to this project are documented here. The format follows
   Codex twin, with the 2026-09-05 token-boundary fix (`git show --no-patch` is not
   a mutation).
 
+## [1.6.0] - 2026-09-06
+
+### Changed
+- Split out of Agnostic-AI into its own repository. `agnostic-agent` is now a
+  standalone Python package: it installs and runs from a clean clone with Python
+  3.9+ alone, with no Node, no `npm run sync` and no harness checkout.
+- The system prompt and the Node lifecycle hooks are looked up from environment
+  variables or a bundled default instead of the harness tree. The prompt comes
+  from `$AGNOSTIC_SYSTEM_PROMPT`, then
+  `$AGNOSTIC_HARNESS_ROOT/storage/compiled/system_prompt.md`, then
+  `~/.agnostic/system_prompt.md`, then the packaged `agent/prompts/system.md`; the
+  hooks come from `$AGNOSTIC_HARNESS_ROOT/engine/hooks`, else a relative
+  `engine/hooks`, else nowhere, leaving the in-process guard as the only policy.
+  `AGNOSTIC_GUARDS_JSON` overrides the bundled `core/safety/guards.json`.
+  Pointing `AGNOSTIC_HARNESS_ROOT` at an [Agnostic-AI](https://github.com/ucsandman/Agnostic-AI)
+  checkout restores the shared rules and Node guards; it is optional everywhere.
+
 ## [1.5.2] - 2026-09-05
 
 ### Fixed

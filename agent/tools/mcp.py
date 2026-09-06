@@ -22,7 +22,7 @@ from agent import __version__
 # Pinned: the client only implements what this revision requires of a tools-only client.
 PROTOCOL_VERSION = "2025-03-26"
 DEFAULT_TIMEOUT = 60.0
-CLIENT_INFO = {"name": "agnostic-ai", "version": __version__}
+CLIENT_INFO = {"name": "agnostic-agent", "version": __version__}
 
 _ENV_REF = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
 

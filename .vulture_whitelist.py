@@ -149,10 +149,13 @@ AgentLoop.is_busy
 AgentLoop.run_turn
 # pytest autouse fixtures in tests/conftest.py, test_bridge.py, test_mcp.py, test_usage.py
 _current_event_loop  # noqa: F821
+_isolated_agnostic_env  # noqa: F821
 _forget_codex_help  # noqa: F821
 isolated_home  # noqa: F821
 no_user_pricing  # noqa: F821
 # Used by loop.py / tui phase — dead only when those callers are not staged.
+ToolRegistry.unregister  # noqa: F821  — loop.py:178-180
+ToolRegistry.mcp_status  # noqa: F821  — cli.py, tui.py, tui_commands.py, ui_common.py
 
 MemoryStore
 MemoryStore.save
@@ -191,6 +194,11 @@ PromptHistoryRing.prev  # noqa: F821
 _server_thread  # noqa: F821
 chat_completion  # noqa: F821
 spawn  # noqa: F821
+# test doubles in tests/test_loop_client.py: a fake OpenAI client and a fake HTTP
+# error, read by agent/llm/client.py rather than by the test itself.
+status_code  # noqa: F821
+chat  # noqa: F821
+retry_backoff  # noqa: F821
 # Orchestration callers live in loop.py, tools/subagent.py and ui_common.py.
 # Dataclass fields are serialized by asdict; config fields are read by client.py.
 AgentNode.duration_s  # noqa: F821

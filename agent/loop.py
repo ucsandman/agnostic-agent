@@ -420,6 +420,13 @@ class AgentLoop:
         self.output_callback("system", "⏹ cancelled")
         return "[cancelled by user]"
 
+    def _stuck(self, reason: str) -> str:
+        """End a turn the stuck detector stopped: answer pending tool_calls, tell the operator."""
+        self._repair_history("[not executed: turn ended by the stuck detector]")
+        self.history.append({"role": "assistant", "content": reason})
+        self.output_callback("error", reason)
+        return reason
+
     def _repair_history(self, content: str = "[aborted]"):
         """Backfill a placeholder tool result for every trailing tool_call that never got one.
 
@@ -451,6 +458,14 @@ class AgentLoop:
             self.output_callback("system", compact_msg)
 
         self.history.append({"role": "user", "content": user_input})
+
+        # getattr: test doubles build the loop without __init__.
+        stuck = getattr(self, "stuck", None)
+        if stuck is None:
+            from agent.governance.stuck import StuckDetector
+
+            stuck = self.stuck = StuckDetector.from_env()
+        stuck.reset()
 
         tools = self.registry.get_openai_tools()
 
@@ -551,15 +566,23 @@ class AgentLoop:
                     ) as executor:
                         results = list(executor.map(_exec_single, msg.tool_calls))
 
+                    stop_msg = None
                     for tc, res in results:
                         self.output_callback("tool_end", res.output)
+                        note, terminate = stuck.observe(
+                            tc.function.name, tc.function.arguments, res.is_error
+                        )
                         self.history.append(
                             {
                                 "role": "tool",
                                 "tool_call_id": tc.id,
-                                "content": res.output,
+                                "content": res.output + (note or ""),
                             }
                         )
+                        if terminate and stop_msg is None:
+                            stop_msg = note
+                    if stop_msg:
+                        return self._stuck(stop_msg)
                 else:
                     # Execute sequentially
                     for tc in msg.tool_calls:
@@ -591,13 +614,18 @@ class AgentLoop:
 
                         self.output_callback("tool_end", res.output)
 
+                        note, terminate = stuck.observe(
+                            fn_name, tc.function.arguments, res.is_error
+                        )
                         self.history.append(
                             {
                                 "role": "tool",
                                 "tool_call_id": tc.id,
-                                "content": res.output,
+                                "content": res.output + (note or ""),
                             }
                         )
+                        if terminate:
+                            return self._stuck(note)
 
                 if self.cancel_event.is_set():
                     return self._cancelled()

@@ -225,3 +225,8 @@ OrchestrationManager.cancel  # noqa: F821
 OrchestrationManager.prune_workspaces  # noqa: F821
 LLMConfig.workdir  # noqa: F821
 LLMConfig.native_tools  # noqa: F821
+
+# Staged-only scan false positives (2026-09-18): render_gauge is called from agent/cli.py;
+# kwargs is the **kwargs sink of the client facade and of the test doubles.
+ContextManager.render_gauge
+kwargs  # noqa: F821 (a vulture whitelist entry, not code)

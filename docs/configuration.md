@@ -20,6 +20,8 @@ Nothing loads `.env` for you; export variables in your shell or CI.
 | `AGNOSTIC_GUARDS_JSON` | `agent/governance/guard.py` | unset; the guard then tries `$AGNOSTIC_HARNESS_ROOT/core/safety/guards.json`, then a `core/safety/guards.json` above its own file, then the packaged `agent/governance/guards.json` |
 | `AGNOSTIC_SYSTEM_PROMPT` | system prompt lookup (`agent/loop.py`) | unset; falls through to the next lookup step — see [System prompt](#system-prompt) |
 | `AGNOSTIC_HARNESS_ROOT` | system prompt lookup and lifecycle hooks (`agent/loop.py`, `agent/governance/interceptor.py`) | unset; standalone — bundled prompt only, no Node guard hooks |
+| `AGNOSTIC_STUCK_REMIND_AT` | stuck detection (`agent/governance/stuck.py`): the identical-call streak length that gets a one-time reminder on the tool result | `5`; `0` disables the reminder |
+| `AGNOSTIC_STUCK_STOP_AT` | stuck detection: the identical FAILING streak length that ends the turn instead of running to the step cap. Successful repeats never terminate | `8`; `0` disables termination |
 
 The agent's web companion (`agnostic --web`, `/web`) starts on 7843. Every
 server here walks up to the next free port when its default is already taken by

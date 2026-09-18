@@ -6,7 +6,29 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Stuck detection in the loop (`agent/governance/stuck.py`). A streak of calls with
+  the same tool and byte-identical arguments gets a one-time reminder appended to
+  the tool result at 5 (a different text when every call in the streak failed), and
+  an identical FAILING streak of 8 ends the turn with the pending tool calls answered
+  and a `[stuck]` message, instead of grinding to the step cap. Successful repeats
+  never terminate: polling and deliberate re-reads are legitimate. Thresholds:
+  `AGNOSTIC_STUCK_REMIND_AT`, `AGNOSTIC_STUCK_STOP_AT` (`0` disables). Both the
+  reminder texts and the 5/5/8 defaults follow the stuck-detection component
+  arXiv:2609.20804 held fixed across its ablations (§2.4, §A.4), where the loop it
+  breaks was measured on 30B–550B models, the range this agent runs locally.
+
 ### Changed
+- Compaction is staged (`agent/governance/context.py`). At 60% of the context window
+  the bodies of tool outputs outside the recent window are replaced with a short
+  stub (`[tool output elided: N lines / M chars. Re-read the file or re-run the
+  command to get it again.]`); only if the history is still at 75% after that are
+  the older turns distilled as before. Elision is deterministic, idempotent, keeps
+  the assistant's reasoning and actions verbatim, and copies messages rather than
+  mutating the caller's list. This is arXiv:2609.20804's T4 policy (rule-based
+  elision before summarisation, the lowest-cost strategy at equal accuracy across
+  32k–128k windows) minus its recall store, which the paper found models almost
+  never call. `/compact` (force) still runs the full pass. New status field `elide`.
 - `fable-delegate-guard` no longer denies anything. It briefs the session once with
   the measured token economics and logs large edits and code-writing shell commands
   for `--report`. Its own log (1,046 events) showed 714 `# FABLE_OK` overrides, 266
